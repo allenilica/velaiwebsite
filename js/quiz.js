@@ -153,7 +153,7 @@ async function submitProfile(payload) {
     return { ok: false, reason: 'not_configured' };
   }
   try {
-    const res = await fetch(`${VELAI_API_BASE.replace(/\/$/, '')}/profiles`, {
+    const res = await fetch(`${VELAI_API_BASE.replace(/\/$/, '')}/public/profiles`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(payload),
