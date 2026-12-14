@@ -135,20 +135,37 @@ function buildPayload() {
   };
 }
 
-async function submitProfile(payload) {
-  // Store locally for inspection / handoff to real backend
-  localStorage.setItem('velai_profile', JSON.stringify(payload));
-  console.log('[Velai] Profile payload ready for DB ingestion:', JSON.stringify(payload, null, 2));
+// Where quiz profiles are sent. Deliberately NOT hard-coded: this used to
+// POST to https://api.velai.com/profiles — a placeholder on a domain Velai
+// does not own (Velai is velai.co.uk). That domain resolves to someone
+// else's servers, so every customer's email, personality answers and
+// demographics were being sent to a third party, with the error silently
+// swallowed. Set window.VELAI_API_BASE (e.g. in quiz.html) to Velai's own
+// backend to enable submission; until then nothing leaves the browser.
+const VELAI_API_BASE = (typeof window !== 'undefined' && window.VELAI_API_BASE) || null;
 
-  // Placeholder POST — swap base URL once backend exists
+async function submitProfile(payload) {
+  // Keep a local copy so nothing is lost if submission fails or is disabled.
+  localStorage.setItem('velai_profile', JSON.stringify(payload));
+
+  if (!VELAI_API_BASE) {
+    console.warn('[Velai] Profile not submitted: VELAI_API_BASE is not configured.');
+    return { ok: false, reason: 'not_configured' };
+  }
   try {
-    await fetch('https://api.velai.com/profiles', {
+    const res = await fetch(`${VELAI_API_BASE.replace(/\/$/, '')}/profiles`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(payload),
     });
-  } catch (_) {
-    // Expected to fail until backend is wired — data is safe in localStorage
+    if (!res.ok) {
+      console.error(`[Velai] Profile submission failed: HTTP ${res.status}`);
+      return { ok: false, reason: `http_${res.status}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    console.error('[Velai] Profile submission failed:', err);
+    return { ok: false, reason: 'network' };
   }
 }
 
